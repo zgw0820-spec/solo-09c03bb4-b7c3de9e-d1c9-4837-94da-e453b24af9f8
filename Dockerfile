@@ -3,7 +3,8 @@ FROM python:3.11-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    CSVJOIN_LOG_LEVEL=INFO
+    CSVJOIN_LOG_LEVEL=INFO \
+    CSVJOIN_RECEIPT_DB=/data/receipts.sqlite3
 
 WORKDIR /app
 
@@ -14,11 +15,14 @@ RUN pip install --no-cache-dir -r requirements.txt
 # 再拷应用代码
 COPY app ./app
 
-# 非 root 运行；临时 SQLite 索引默认写 /tmp（所有作业各自 mkdtemp 子目录）
+# 非 root 运行；临时 SQLite 索引默认写 /tmp（所有作业各自 mkdtemp 子目录）。
+# /data 放导出号回执库，compose 用命名卷挂载以跨重建保留回执。
 RUN useradd --create-home --uid 10001 appuser \
-    && mkdir -p /tmp \
-    && chown -R appuser:appuser /app
+    && mkdir -p /tmp /data \
+    && chown -R appuser:appuser /app /data
 USER appuser
+
+VOLUME ["/data"]
 
 EXPOSE 8000
 

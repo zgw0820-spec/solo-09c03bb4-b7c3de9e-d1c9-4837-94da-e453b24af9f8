@@ -11,6 +11,11 @@ services:
       # 不指定时使用容器系统临时目录；每个作业一个 csvjoin-* 子目录，结束即删
       CSVJOIN_LOG_LEVEL: INFO
       CSVJOIN_BATCH_SIZE: "1000"
+      # 回执 SQLite 放在命名卷里：容器重建 / 服务重启后已完成回执仍可查；
+      # 启动时上次残留的 in_progress 会被自动改记为 incomplete。
+      CSVJOIN_RECEIPT_DB: /data/receipts.sqlite3
+    volumes:
+      - csvjoin-receipts:/data
     healthcheck:
       test:
         - CMD
@@ -22,3 +27,7 @@ services:
       retries: 5
       start_period: 5s
     restart: unless-stopped
+
+volumes:
+  # 导出号回执持久化卷（只存回执元数据 / 哈希，不存 NDJSON 结果）
+  csvjoin-receipts:

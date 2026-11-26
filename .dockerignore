@@ -10,4 +10,8 @@ scripts/
 examples/big/
 *.ndjson.big
 tmp/
+data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
 .DS_Store

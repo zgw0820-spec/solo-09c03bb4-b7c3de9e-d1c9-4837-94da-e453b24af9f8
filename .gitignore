@@ -8,3 +8,13 @@ tmp/
 examples/big/
 *.big.csv
 *.big.ndjson
+
+# 本地运行默认的回执 SQLite（Docker Compose 改放到命名卷 /data）
+data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# 回执示例脚本下载的核对文件
+examples/download-*.ndjson
+examples/*.local.ndjson

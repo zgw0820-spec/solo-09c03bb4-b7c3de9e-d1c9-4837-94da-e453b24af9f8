@@ -42,6 +42,21 @@ OUTPUT_PROBE_EVERY = 256
 DisconnectCheck = Callable[[], Awaitable[bool]]
 
 
+class JoinRunState:
+    """一次联接运行的终态信号（供 HTTP 层判定回执能否记完成）。
+
+    断连探针命中时，``left_join_ndjson`` 会提前 ``return``，
+    从调用方看与“正常迭代结束”无法区分；因此由算子在**真正跑完**
+    （请求文件所有行处理完毕）时显式把 ``join_completed`` 置 True。
+    """
+
+    __slots__ = ("join_completed", "record_count")
+
+    def __init__(self) -> None:
+        self.join_completed: bool = False
+        self.record_count: int = 0
+
+
 class CsvFormatError(Exception):
     """CSV 缺少必要结构（空文件 / 缺 request_id 列 / 编码错误）。"""
 
@@ -149,12 +164,16 @@ async def left_join_ndjson(
     *,
     batch_size: int = DEFAULT_BATCH_SIZE,
     is_disconnected: DisconnectCheck | None = None,
+    run_state: JoinRunState | None = None,
 ) -> AsyncIterator[str]:
     """执行左联接，逐行 yield NDJSON 字符串（每行以 \\n 结尾）。
 
     生成器结束 / 被取消时保证关闭 SQLite 连接和 CSV 文本包装器
     （关闭包装器会连带关闭传入的二进制流，例如 UploadFile.file）。
     临时目录本身由调用方负责删除。
+
+    ``run_state.join_completed`` 只在请求文件全部处理完时置 True；
+    因断连探针提前 return 时保持 False，供外层决定回执状态。
     """
     job_dir = Path(job_dir)
     db_path = job_dir / "attempts.sqlite3"
@@ -332,6 +351,11 @@ async def left_join_ndjson(
             job_dir.name,
             emitted,
         )
+        # 唯一的“真正跑完”信号：走到这里说明请求文件已全部处理，
+        # 不是被断连探针提前 return 的。
+        if run_state is not None:
+            run_state.join_completed = True
+            run_state.record_count = emitted
 
     finally:
         # 同步清理，保证取消 / 异常路径也执行；临时目录由外层 rmtree。

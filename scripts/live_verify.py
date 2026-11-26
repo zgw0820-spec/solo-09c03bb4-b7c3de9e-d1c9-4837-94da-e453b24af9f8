@@ -78,6 +78,8 @@ def start_server() -> subprocess.Popen:
     log = (VERIFY_DIR / "server.log").open("wb")
     env = os.environ.copy()
     env["CSVJOIN_TMPDIR"] = str(TMPROOT)
+    # 回执库也放进验证目录，避免在仓库 cwd 下生成 data/receipts.sqlite3
+    env["CSVJOIN_RECEIPT_DB"] = str(VERIFY_DIR / "receipts.sqlite3")
     env["CSVJOIN_PROGRESS_EVERY"] = "100000"
     env["PYTHONUNBUFFERED"] = "1"
     proc = subprocess.Popen(
